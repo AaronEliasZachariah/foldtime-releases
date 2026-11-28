@@ -2,7 +2,8 @@
 param(
     [Parameter(Mandatory)][ValidateSet('Foldtime','Modus')][string]$Product,
     [Parameter(Mandatory)][ValidateSet('arm64','x64')][string]$Architecture,
-    [string]$InstallerDirectory
+    [string]$InstallerDirectory,
+    [switch]$Candidate
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
@@ -17,6 +18,10 @@ $release = @{
     Foldtime = @{ version='1.3.0'; x64='8e2dd9962d94c73b2fa2a8b283c9026a5985a3364f41c8d520adf2d398665807'; arm64='13375185023a2601f23e10001ec252de9dbc4c557de7b18eebe88765a0230c0a' }
     Modus = @{ version='0.25.0'; x64='a4ac1ce78c846eb2fbbd4795189bd54203481e7702a75bdab8d0c83bfe9523e0'; arm64='2d90caa298379d8ac2a4bcfb4fd03f6a8c74e3d97e62442615ded4700187dfa5' }
 }[$Product]
+if ($Candidate) {
+    if ($Product -ne 'Modus' -or $InstallerDirectory) { throw 'Invalid candidate selection' }
+    $release = Import-PowerShellDataFile "$PSScriptRoot\..\arm-candidate\candidate.psd1"
+}
 $os = Get-CimInstance Win32_OperatingSystem
 $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
 $gpu = @(Get-CimInstance Win32_VideoController | ForEach-Object { "$($_.Name) / $($_.DriverVersion)" })
@@ -67,6 +72,13 @@ try {
 $expected = if ($Architecture -eq 'arm64') { 0xAA64 } else { 0x8664 }
 if ($machine -ne $expected) { throw "Unexpected installed PE machine $machine" }
 Write-Host "PASS installed PE architecture $Architecture; executable Authenticode: $((Get-AuthenticodeSignature $app).Status)"
+if ($Candidate) {
+    $version = (Get-Item $app).VersionInfo
+    if ($version.ProductVersion -ne $release.productVersion -or $version.FileVersion -ne $release.fileVersion) {
+        throw "Installed candidate identity mismatch: $($version.ProductVersion) / $($version.FileVersion)"
+    }
+    Write-Host "PASS installed candidate identity $($version.ProductVersion) / $($version.FileVersion)"
+}
 . "$PSScriptRoot\$Product.ps1"
 $wpf = 'HKCU:\Software\Microsoft\Avalon.Graphics'
 if ($InstallerDirectory -and (Test-Path $wpf)) {
