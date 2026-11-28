@@ -11,12 +11,24 @@ public static class QaTray {
     [StructLayout(LayoutKind.Sequential)] struct Rect {public int L,T,R,B;}
     [DllImport("user32.dll",CharSet=CharSet.Unicode)] public static extern IntPtr FindWindow(string cls,string title);
     [DllImport("shell32.dll")] static extern int Shell_NotifyIconGetRect(ref Id id,out Rect rect);
-    public static bool HasIcon(string executable) {
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x,int y);
+    [DllImport("user32.dll")] static extern void mouse_event(uint flags,uint x,uint y,uint data,IntPtr extra);
+    [DllImport("user32.dll")] public static extern void keybd_event(byte key,byte scan,uint flags,IntPtr extra);
+    [DllImport("user32.dll")] public static extern bool SetProcessDPIAware();
+    public static bool HasIcon(string executable) {return IconBounds(executable)!=null;}
+    public static void Click(int x,int y,bool right) {
+        if(!SetCursorPos(x,y))throw new InvalidOperationException("Cursor could not be placed");
+        System.Threading.Thread.Sleep(150);
+        mouse_event(right?8u:2u,0,0,0,IntPtr.Zero);
+        mouse_event(right?16u:4u,0,0,0,IntPtr.Zero);
+    }
+    public static int[] IconBounds(string executable) {
         byte[] bytes;
         using(var sha=SHA256.Create()){bytes=sha.ComputeHash(Encoding.UTF8.GetBytes(executable+"_"));}
         Array.Resize(ref bytes,16);
         var id=new Id{Size=(uint)Marshal.SizeOf(typeof(Id)),Guid=new Guid(bytes)}; Rect r;
-        return Shell_NotifyIconGetRect(ref id,out r)==0 && r.R>r.L && r.B>r.T;
+        if(Shell_NotifyIconGetRect(ref id,out r)!=0 || r.R<=r.L || r.B<=r.T)return null;
+        return new[] {r.L,r.T,r.R,r.B};
     }
 }
 '@
@@ -65,6 +77,49 @@ try {
     $after=& $cli list --json|ConvertFrom-Json
     if($LASTEXITCODE -ne 0 -or $after.workflows[0].id -ne 'recovery' -or $resident.HasExited){throw 'Resident was replaced or failed after Explorer recovered'}
     Write-Host 'PASS the same Modus process served CLI during shell absence and its own notification icon reappeared after Explorer returned'
+    Add-Type -AssemblyName UIAutomationClient,UIAutomationTypes
+    [void][QaTray]::SetProcessDPIAware()
+    $root=[Windows.Automation.AutomationElement]::RootElement
+    $children=[Windows.Automation.TreeScope]::Descendants
+    function MenuVisible {
+        $byName=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::NameProperty,'Minimize all windows')
+        foreach($item in $root.FindAll($children,$byName)){
+            if($item.Current.ProcessId -eq $resident.Id -and !$item.Current.IsOffscreen -and $item.Current.ControlType -eq [Windows.Automation.ControlType]::MenuItem){return $true}
+        }
+        return $false
+    }
+    function ClickIcon {
+        $r=[QaTray]::IconBounds($app)
+        if(!$r){throw 'Windows no longer recognises the notification icon.'}
+        [QaTray]::Click([int](($r[0]+$r[2])/2),[int](($r[1]+$r[3])/2),$true)
+        Start-Sleep -Milliseconds 900
+    }
+    function EscapeMenu {
+        [QaTray]::keybd_event(27,0,0,[IntPtr]::Zero)
+        [QaTray]::keybd_event(27,0,2,[IntPtr]::Zero)
+        Start-Sleep -Milliseconds 200
+    }
+    ClickIcon
+    if(!(MenuVisible)){
+        EscapeMenu
+        $buttons=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Button)
+        $expand=$root.FindAll($children,$buttons)|Where-Object {
+            !$_.Current.IsOffscreen -and ($_.Current.Name -match 'hidden icons|hidden icon menu|notification chevron' -or $_.Current.AutomationId -match 'Chevron|OverflowButton')
+        }|Select-Object -First 1
+        if(!$expand){throw 'Recovered icon registered but overflow control not exposed.'}
+        $r=$expand.Current.BoundingRectangle
+        [QaTray]::Click([int]($r.Left+$r.Width/2),[int]($r.Top+$r.Height/2),$false)
+        Start-Sleep -Milliseconds 500
+        $icon=$root.FindAll($children,$buttons)|Where-Object {!$_.Current.IsOffscreen -and $_.Current.Name -match '^Modus(?:$|[ :])'}|Select-Object -First 1
+        if($icon){
+            $r=$icon.Current.BoundingRectangle
+            [QaTray]::Click([int]($r.Left+$r.Width/2),[int]($r.Top+$r.Height/2),$true)
+        }else{ClickIcon}
+    }
+    Wait { MenuVisible } 'the recovered native tray menu item' 8
+    EscapeMenu
+    Wait {!(MenuVisible)} 'closing the recovered menu' 5
+    Write-Host 'PASS real mouse input opened the recovered Modus notification menu and its Minimize all windows item was visible, then dismissed'
 } finally {
     if($null -eq $original){Remove-ItemProperty -LiteralPath $winlogon -Name AutoRestartShell -ErrorAction SilentlyContinue}
     else {Set-ItemProperty -LiteralPath $winlogon -Name AutoRestartShell -Value $original}
