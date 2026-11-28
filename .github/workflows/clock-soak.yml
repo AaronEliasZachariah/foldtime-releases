@@ -1,0 +1,21 @@
+name: Real-time recording clock
+on:
+  push:
+    branches: [qa/web-device-acceptance]
+    paths: ['qa/soak/**', '.github/workflows/clock-soak.yml']
+permissions:
+  contents: read
+jobs:
+  clock:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install playwright==1.56.0
+      - run: python -m playwright install --with-deps chromium
+      - run: python qa/soak/clock.py
