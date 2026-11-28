@@ -1,5 +1,4 @@
 function Test-Release([string]$app) {
-    $env:MODUS_DATA_DIR = Join-Path $env:RUNNER_TEMP 'ModusData'
     $configDir = Join-Path $env:APPDATA 'Modus'
     New-Item -ItemType Directory -Path $configDir -Force | Out-Null
     $primary = [System.Windows.Forms.Screen]::PrimaryScreen
@@ -39,7 +38,7 @@ function Test-Release([string]$app) {
                 $facts = $ev.Message -split '\r?\n' | Where-Object { $_ -match '(?i)^Exception|^Description|^Faulting (application name|module name)|^Framework Version|^CoreCLR Version|^.*Exception:' } | Select-Object -First 6
                 Write-Host "Event $($ev.Id): $($facts -join ' / ')"
             }
-            $log = Get-ChildItem "$env:MODUS_DATA_DIR\logs" -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            $log = Get-ChildItem "$env:LOCALAPPDATA\Modus\logs" -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
             if ($log) {
                 $exceptions = Select-String -Path $log.FullName -Pattern '(?:[a-zA-Z0-9_]+\.)*[a-zA-Z0-9_]+Exception' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -Unique
                 Write-Host "Desktop log created; exception types: $($exceptions -join ', ')"

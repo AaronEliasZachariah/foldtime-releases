@@ -4,6 +4,7 @@ on:
     branches: [qa/published-windows-platforms]
     paths:
       - '.github/windows10/**'
+      - '.github/tests/**'
       - '.github/workflows/windows-10-evaluation.yml'
   workflow_dispatch:
 permissions:
@@ -21,4 +22,3 @@ jobs:
           persist-credentials: false
       - name: Provision and exercise the offline Windows 10 evaluation desktop
         run: bash .github/windows10/host.sh
-
