@@ -66,8 +66,8 @@ try {
         $urls=@(1..3|ForEach-Object {"http://127.0.0.1:$port/$_.html"})
         try {
             [void](Wait-For {try{(Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 $urls[0]).StatusCode -eq 200}catch{$false}} 'local sample pages')
-            $profile=Join-Path $env:RUNNER_TEMP 'qa-profile'
-            $arguments=@(('--user-data-dir="'+$profile+'"'),'--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-mode','--force-renderer-accessibility','--new-window')+$urls
+            if(Get-Process chrome -ErrorAction SilentlyContinue){throw 'Unexpected existing Chrome on a disposable hosted runner.'}
+            $arguments=@('--profile-directory=Default','--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-mode','--force-renderer-accessibility','--new-window')+$urls
             $browser=Start-Process $chromeExe -ArgumentList $arguments -PassThru
             $h=Wait-For {MainHandle $browser} 'isolated Chrome profile window'
             $chrome=[Windows.Automation.AutomationElement]::FromHandle($h)
@@ -82,7 +82,16 @@ try {
             Invoke-Control $root 'UndoButton'
             Invoke-Control $root 'RedoButton'
             Invoke-Control $root 'SaveButton'
-            [void](Wait-For {(Get-FileHash $env:MODUS_CONFIG).Hash -ne $before} 'Save changes')
+            try { [void](Wait-For {(Get-FileHash $env:MODUS_CONFIG).Hash -ne $before} 'Save changes') }
+            catch {
+                $errors=FindControl $root 'SaveErrorBand'
+                if($errors -and !$errors.Current.IsOffscreen){
+                    $c=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Text)
+                    $messages=@($errors.FindAll([Windows.Automation.TreeScope]::Descendants,$c)|ForEach-Object {$_.Current.Name})
+                    Write-Host ("Editor validation: "+($messages -join ' | '))
+                }
+                throw
+            }
             $saved=(Get-Content $env:MODUS_CONFIG -Raw|ConvertFrom-Json).workflows[0]
             $captured=@($saved.chrome|ForEach-Object {$_.urls})
             $count=@($captured|Where-Object {$_ -in $urls}).Count

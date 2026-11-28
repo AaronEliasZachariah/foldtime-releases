@@ -22,3 +22,12 @@ jobs:
           persist-credentials: false
       - shell: powershell
         run: ./.github/surface/test.ps1 -Feature ${{ matrix.feature }}
+  tray-recovery:
+    runs-on: windows-2025
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - shell: powershell
+        run: ./.github/surface/shell-recovery.ps1
