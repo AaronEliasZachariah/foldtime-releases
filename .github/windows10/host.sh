@@ -33,7 +33,7 @@ from pathlib import Path
 import secrets, sys, xml.etree.ElementTree as ET
 answer = Path(sys.argv[1]).read_text().replace('PER_JOB_PASSWORD', secrets.token_hex(24) + 'Aa1!')
 ET.fromstring(answer)
-Path('media/Autounattend.xml').write_text(answer, encoding='utf-8')
+Path('media/desktop-answer.xml').write_text(answer, encoding='utf-8')
 PY
 # Microsoft's WinPE image deploys the untouched evaluation WIM with DISM.
 mkdir -p setup-media pe/sources
@@ -50,6 +50,12 @@ printf '%s\n' 'add deploy-qa.cmd /Windows/System32/deploy-qa.cmd' 'add partition
 genisoimage -quiet -iso-level 3 -J -V QADEPLOY -b boot/etfsboot.com -no-emul-boot -boot-load-size 8 -o pe.iso pe/
 genisoimage -quiet -J -r -V PLATFORMQA -o qa.iso media/
 qemu-img create -q -f qcow2 disk.qcow2 48G
+truncate -s 32M report.img
+mformat -i report.img -v QAOUTPUT ::
+echo 'Disposable guest test results' > qa-volume.id
+mcopy -i report.img qa-volume.id ::/qa-volume.id
+touch empty.log
+mcopy -i report.img empty.log ::/QA.LOG
 touch serial.log
 qemu-system-x86_64 -machine pc,accel=kvm -cpu host -m 5120 -smp 3 \
     -display none -nic none -vga std -smbios type=1,manufacturer=ReleaseQA,product=ISOLATED-W10-EVAL \
@@ -57,6 +63,7 @@ qemu-system-x86_64 -machine pc,accel=kvm -cpu host -m 5120 -smp 3 \
     -drive file=pe.iso,format=raw,media=cdrom,readonly=on,if=none,id=winpe -device ide-cd,bus=ide.1,unit=0,drive=winpe,bootindex=2 \
     -drive file=windows.iso,format=raw,media=cdrom,readonly=on,if=none,id=msiso -device ide-cd,bus=ide.1,unit=1,drive=msiso \
     -drive file=qa.iso,format=raw,media=cdrom,readonly=on,if=none,id=qaassets -device ide-cd,bus=ide.0,unit=1,drive=qaassets \
+    -device qemu-xhci -drive file=report.img,format=raw,if=none,cache=writethrough,id=report -device usb-storage,drive=report,removable=on \
     -boot menu=off -rtc base=localtime \
     -serial file:serial.log -monitor unix:monitor.sock,server,nowait -pidfile vm.pid -daemonize
 # Allow Windows Setup to boot the optical installation media only on first launch.

@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: deployed-desktop-10-${{ github.ref }}
+  group: output-volume-desktop-10-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   desktop:

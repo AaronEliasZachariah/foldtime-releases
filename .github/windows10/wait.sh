@@ -5,8 +5,9 @@ marker=$1
 limit=$2
 pid=$(cat vm.pid)
 for ((tick=0; tick<limit*4; tick++)); do
-    if grep -q '^QA_RESULT FAIL' serial.log; then cat serial.log; exit 1; fi
-    if grep -q "^$marker" serial.log; then cat serial.log; exit 0; fi
+    mtype -i report.img ::/QA.LOG > guest.log 2>/dev/null || true
+    if grep -q '^QA_RESULT FAIL' guest.log; then cat guest.log; exit 1; fi
+    if grep -q "^$marker" guest.log; then cat guest.log; exit 0; fi
     if ! kill -0 "$pid"; then echo 'Guest exited unexpectedly'; exit 1; fi
     if (( tick % 4 == 0 )); then
         du -h disk.qcow2
@@ -18,11 +19,11 @@ for ((tick=0; tick<limit*4; tick++)); do
     fi
     sleep 15
 done
-if [[ "$marker" == QA_SETUP_STARTED && -s screen.ppm ]] && ! grep -q QA_DESKTOP serial.log; then
+if [[ "$marker" == QA_SETUP_STARTED && -s screen.ppm ]] && ! grep -q QA_DESKTOP guest.log; then
     cp screen.ppm "$RUNNER_TEMP/windows-setup.ppm"
     echo 'Setup frame at timeout:'
     tesseract screen.ppm stdout 2>/dev/null | head -c 800 | sed -E 's/[[:alnum:]]{32,}/[redacted]/g' || true
 fi
 echo "Timed out before $marker"
-cat serial.log
+cat guest.log
 exit 1
