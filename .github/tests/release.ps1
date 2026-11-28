@@ -1,11 +1,16 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory)][ValidateSet('Foldtime','Modus')][string]$Product,
-    [Parameter(Mandatory)][ValidateSet('arm64','x64')][string]$Architecture
+    [Parameter(Mandatory)][ValidateSet('arm64','x64')][string]$Architecture,
+    [string]$InstallerDirectory
 )
 $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
-if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
+if ($InstallerDirectory) {
+    $drive = (Get-Item -LiteralPath $InstallerDirectory).PSDrive.Name + ':'
+    $volume = Get-CimInstance Win32_LogicalDisk -Filter "DeviceID='$drive'"
+    if ($env:COMPUTERNAME -ne 'QA-W10-LTSC' -or $volume.DriveType -ne 5 -or $volume.VolumeName -ne 'PLATFORMQA') { throw 'Incorrect offline test guest or release CD' }
+} elseif ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Use a clean, disposable GitHub-hosted Windows runner.'
 }
 $release = @{
@@ -19,9 +24,14 @@ Write-Host "Environment: $($os.Caption), build $($os.BuildNumber); runner $env:R
 $base = "https://github.com/AaronEliasZachariah/$($Product.ToLowerInvariant())-releases/releases/download/v$($release.version)"
 $suffix = if ($Architecture -eq 'arm64') { 'Arm64Setup' } else { 'Setup' }
 $name = "$Product$suffix-$($release.version).exe"
-$setup = Join-Path $env:RUNNER_TEMP $name
-Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $setup
-$sidecar = (Invoke-WebRequest -UseBasicParsing -Uri "$base/$name.sha256").Content
+if ($InstallerDirectory) {
+    $setup = Join-Path $InstallerDirectory $name
+    $sidecar = Get-Content -LiteralPath "$setup.sha256" -Raw
+} else {
+    $setup = Join-Path $env:RUNNER_TEMP $name
+    Invoke-WebRequest -UseBasicParsing -Uri "$base/$name" -OutFile $setup
+    $sidecar = (Invoke-WebRequest -UseBasicParsing -Uri "$base/$name.sha256").Content
+}
 if ($sidecar -is [byte[]]) { $sidecar = [Text.Encoding]::UTF8.GetString($sidecar) }
 $digest = (Get-FileHash $setup).Hash
 if ($digest -ne $release[$Architecture] -or $sidecar.Trim() -notmatch ('^'+$digest+'\s+\*?'+[regex]::Escape($name)+'$')) { throw 'Installer checksum mismatch' }
@@ -58,9 +68,12 @@ $expected = if ($Architecture -eq 'arm64') { 0xAA64 } else { 0x8664 }
 if ($machine -ne $expected) { throw "Unexpected installed PE machine $machine" }
 Write-Host "PASS installed PE architecture $Architecture; executable Authenticode: $((Get-AuthenticodeSignature $app).Status)"
 . "$PSScriptRoot\$Product.ps1"
+$wpf = 'HKCU:\Software\Microsoft\Avalon.Graphics'
+if ($InstallerDirectory -and (Test-Path $wpf)) {
+    Remove-ItemProperty $wpf -Name DisableHWAcceleration -ErrorAction SilentlyContinue
+}
 foreach ($renderMode in 'system','software') {
     if ($renderMode -eq 'software') {
-        $wpf = 'HKCU:\Software\Microsoft\Avalon.Graphics'
         New-Item -Path $wpf -Force | Out-Null
         New-ItemProperty -Path $wpf -Name DisableHWAcceleration -PropertyType DWord -Value 1 -Force | Out-Null
         if ((Get-ItemProperty $wpf).DisableHWAcceleration -ne 1) { throw 'Software rendering preference was not set' }
@@ -71,4 +84,3 @@ foreach ($renderMode in 'system','software') {
 Install-Quietly (Join-Path $installDir 'unins000.exe')
 if (Test-Path $app) { throw 'Uninstall left the executable in place.' }
 Write-Host 'PASS uninstall'
-

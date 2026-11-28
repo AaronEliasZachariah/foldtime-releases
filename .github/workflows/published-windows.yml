@@ -2,6 +2,9 @@ name: Published Windows applications
 on:
   push:
     branches: [qa/published-windows-platforms]
+    paths:
+      - '.github/tests/**'
+      - '.github/workflows/published-windows.yml'
   workflow_dispatch:
 permissions:
   contents: read
@@ -26,4 +29,3 @@ jobs:
       - name: Install and exercise the published binary
         shell: powershell
         run: ./.github/tests/release.ps1 -Product '${{ matrix.product }}' -Architecture '${{ matrix.platform.architecture }}'
-

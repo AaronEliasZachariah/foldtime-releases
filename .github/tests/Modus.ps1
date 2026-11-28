@@ -1,4 +1,5 @@
 function Test-Release([string]$app) {
+    $env:MODUS_DATA_DIR = Join-Path $env:RUNNER_TEMP 'ModusData'
     $configDir = Join-Path $env:APPDATA 'Modus'
     New-Item -ItemType Directory -Path $configDir -Force | Out-Null
     $primary = [System.Windows.Forms.Screen]::PrimaryScreen
@@ -27,6 +28,26 @@ function Test-Release([string]$app) {
         $version = & $cli --version
         if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '0\.25\.0') { throw "Unexpected installed CLI version: $version" }
         $rows = & $cli list --json | ConvertFrom-Json
+        if ($rows.status -eq 'unreachable') {
+            Write-Host 'Cold-start CLI did not establish a connection. Checking the explicit desktop launch.'
+            $started = Start-Process -FilePath $app -ArgumentList '--tray' -PassThru
+            Start-Sleep -Seconds 12
+            $started.Refresh()
+            Write-Host "Manual launch exited: $($started.HasExited); code: $($started.ExitCode)"
+            $events = @(Get-WinEvent -FilterHashtable @{LogName='Application';StartTime=(Get-Date).AddMinutes(-4)} -ErrorAction SilentlyContinue | Where-Object { $_.ProviderName -in '.NET Runtime','Application Error','Windows Error Reporting' -and $_.Message -match '(?i)Modus' })
+            foreach ($ev in $events) {
+                $facts = $ev.Message -split '\r?\n' | Where-Object { $_ -match '(?i)^Exception|^Description|^Faulting (application name|module name)|^Framework Version|^CoreCLR Version|^.*Exception:' } | Select-Object -First 6
+                Write-Host "Event $($ev.Id): $($facts -join ' / ')"
+            }
+            $log = Get-ChildItem "$env:MODUS_DATA_DIR\logs" -Filter '*.log' -ErrorAction SilentlyContinue | Sort-Object LastWriteTime -Descending | Select-Object -First 1
+            if ($log) {
+                $exceptions = Select-String -Path $log.FullName -Pattern '(?:[a-zA-Z0-9_]+\.)*[a-zA-Z0-9_]+Exception' -AllMatches | ForEach-Object { $_.Matches.Value } | Select-Object -Unique
+                Write-Host "Desktop log created; exception types: $($exceptions -join ', ')"
+            } else { Write-Host 'No desktop log was created' }
+            $retry = & $cli list --json | ConvertFrom-Json
+            Write-Host "CLI status after explicit launch: $($retry.status)"
+            throw 'Cold CLI launch did not start the resident app in time'
+        }
         if ($LASTEXITCODE -ne 0 -or $rows.product -ne 'Modus' -or $rows.license -ne 'trial' -or $rows.workflows.id -notcontains 'sample') { throw "Installed CLI did not return the trial and sample workflow: $($rows.status) $($rows.message)" }
         Write-Host 'PASS installed CLI version, trial and sample workflow listing'
         $form = Wait-For {
@@ -57,4 +78,3 @@ function Test-Release([string]$app) {
         }
     }
 }
-
