@@ -4,21 +4,28 @@ on:
     branches: [qa/published-windows-platforms]
     paths:
       - '.github/windows10/**'
-      - '.github/tests/**'
       - '.github/workflows/windows-10-evaluation.yml'
   workflow_dispatch:
 permissions:
   contents: read
 concurrency:
-  group: desktop-10-${{ github.ref }}
-  cancel-in-progress: true
+  group: staged-desktop-10-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   desktop:
     runs-on: ubuntu-24.04
-    timeout-minutes: 80
+    timeout-minutes: 70
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Provision and exercise the offline Windows 10 evaluation desktop
+      - name: Verify media and start isolated KVM guest
         run: bash .github/windows10/host.sh
+      - name: Windows Setup reads the answer file
+        run: bash .github/windows10/wait.sh QA_SETUP_STARTED 7
+      - name: Windows boots from its installed disk
+        run: bash .github/windows10/wait.sh QA_WINDOWS_SPECIALIZE 24
+      - name: Windows opens the synthetic desktop session
+        run: bash .github/windows10/wait.sh QA_DESKTOP 15
+      - name: Install, exercise and uninstall both products inside Windows 10
+        run: bash .github/windows10/wait.sh 'QA_RESULT PASS' 12

@@ -3,6 +3,7 @@ set -euo pipefail
 [[ "$GITHUB_ACTIONS" == true && "$RUNNER_ENVIRONMENT" == github-hosted && -c /dev/kvm ]]
 repo="$PWD"
 work=$(mktemp -d "$RUNNER_TEMP/desktop-eval.XXXXXX")
+echo "GUEST_WORK=$work" >> "$GITHUB_ENV"
 cd "$work"
 umask 077
 sudo setfacl -m "u:$USER:rw" /dev/kvm
@@ -48,28 +49,6 @@ qemu-system-x86_64 -machine pc,accel=kvm -cpu host -m 5120 -smp 3 \
     -drive file=answer.img,format=raw,if=floppy \
     -boot order=c,once=d,menu=off -rtc base=localtime \
     -serial file:serial.log -monitor unix:monitor.sock,server,nowait -pidfile vm.pid -daemonize
-pid=$(cat vm.pid)
-trap 'kill "$pid" 2>/dev/null || true' EXIT
-# The empty hard disk normally skips the "press a key" prompt.
+# Allow Windows Setup to boot the optical installation media only on first launch.
 for i in 1 2 3; do sleep 1; echo 'sendkey spc' | socat - UNIX-CONNECT:monitor.sock >/dev/null || true; done
-lines=0
-for ((tick=0; tick<255; tick++)); do
-    if [[ -s serial.log ]]; then
-        count=$(wc -l < serial.log)
-        if (( count > lines )); then sed -n "$((lines+1)),${count}p" serial.log; lines=$count; fi
-        if grep -q '^QA_RESULT PASS' serial.log; then exit 0; fi
-        if grep -q '^QA_RESULT FAIL' serial.log; then exit 1; fi
-    fi
-    if ! kill -0 "$pid"; then echo 'Guest stopped before reporting a test result'; exit 1; fi
-    if (( tick % 8 == 0 )); then
-        du -h disk.qcow2
-        echo "screendump $work/screen.ppm" | socat - UNIX-CONNECT:monitor.sock >/dev/null || true
-        if [[ -s screen.ppm ]]; then
-            # Log only setup stages. Never print free-form screen text or credentials.
-            tesseract screen.ppm stdout 2>/dev/null | grep -Eio 'Getting (files|devices) ready|Installing Windows|[0-9]{1,3}%|Windows Setup|Just a moment|Getting ready|Windows could not|unattend|Where do you want to install Windows|Operating System not found|Press any key' | paste -sd ' ' - || true
-        fi
-    fi
-    sleep 15
-done
-echo 'Desktop failed to return its completion marker'
-exit 1
+echo "Started the network-isolated Windows guest under KVM."
