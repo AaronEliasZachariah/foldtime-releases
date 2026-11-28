@@ -4,6 +4,7 @@ param(
     [Parameter(Mandatory)][ValidateSet('arm64','x64')][string]$Architecture
 )
 $ErrorActionPreference = 'Stop'
+$ProgressPreference = 'SilentlyContinue'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted') {
     throw 'Use a clean, disposable GitHub-hosted Windows runner.'
 }
