@@ -117,6 +117,8 @@ try {
         }else{ClickIcon}
     }
     Wait { MenuVisible } 'the recovered native tray menu item' 8
+    Write-Host 'PASS real pointer opened the restored Modus menu and exposed its Minimize all windows item'
+    [QaTray]::Click(10,10,$false)
     EscapeMenu
     Wait {!(MenuVisible)} 'closing the recovered menu' 5
     Write-Host 'PASS real mouse input opened the recovered Modus notification menu and its Minimize all windows item was visible, then dismissed'
