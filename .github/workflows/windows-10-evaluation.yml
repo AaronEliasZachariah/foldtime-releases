@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: output-volume-desktop-10-${{ github.ref }}
+  group: stock-winpe-desktop-10-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   desktop:
@@ -20,7 +20,11 @@ jobs:
         with:
           persist-credentials: false
       - name: Verify media and start isolated KVM guest
+        env:
+          WINPE_BOOT_MODE: stock
         run: bash .github/windows10/host.sh
+      - name: Open the stock Windows PE command processor and start deployment
+        run: python3 .github/windows10/stock-shell.py
       - name: Microsoft WinPE starts the image deployment
         id: setup
         run: bash .github/windows10/wait.sh QA_SETUP_STARTED 5

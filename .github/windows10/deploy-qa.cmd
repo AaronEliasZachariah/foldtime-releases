@@ -1,6 +1,6 @@
 @echo off
 setlocal EnableExtensions
-wpeinit
+if /i "%~d0"=="X:" wpeinit
 set "report="
 set "source="
 set "qa="
@@ -16,7 +16,7 @@ if not defined qa goto failed
 reg query HKLM\HARDWARE\DESCRIPTION\System\BIOS /v SystemProductName | findstr /i "ISOLATED-W10-EVAL" >nul
 if errorlevel 1 goto failed
 echo QA_FOUND_INSTALL_MEDIA >>"%report%"
-diskpart /s X:\Windows\System32\partition-qa.txt > X:\partition-result.txt
+diskpart /s "%~dp0partition-qa.txt" > X:\partition-result.txt
 if errorlevel 1 goto failed
 if not exist W:\ goto failed
 echo QA_APPLYING_WINDOWS >>"%report%"
