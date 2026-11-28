@@ -1,0 +1,29 @@
+name: Published Windows applications
+on:
+  push:
+    branches: [qa/published-windows-platforms]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  release:
+    strategy:
+      fail-fast: false
+      matrix:
+        platform:
+          - { runner: windows-2022, architecture: x64 }
+          - { runner: windows-2025, architecture: x64 }
+          - { runner: windows-11-arm, architecture: arm64 }
+          - { runner: windows-11-arm, architecture: x64 }
+        product: [Foldtime, Modus]
+    runs-on: ${{ matrix.platform.runner }}
+    timeout-minutes: 12
+    name: ${{ matrix.product }} / ${{ matrix.platform.runner }} / ${{ matrix.platform.architecture }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install and exercise the published binary
+        shell: powershell
+        run: ./.github/tests/release.ps1 -Product '${{ matrix.product }}' -Architecture '${{ matrix.platform.architecture }}'
+
