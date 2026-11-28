@@ -19,11 +19,7 @@ for ((tick=0; tick<limit*4; tick++)); do
     sleep 15
 done
 if [[ "$marker" == QA_SETUP_STARTED && -s screen.ppm ]] && ! grep -q QA_DESKTOP serial.log; then
-    python3 - "$RUNNER_TEMP/windows-setup.png" <<'PY'
-from PIL import Image
-import sys
-Image.open('screen.ppm').save(sys.argv[1])
-PY
+    cp screen.ppm "$RUNNER_TEMP/windows-setup.ppm"
     echo 'Setup frame at timeout:'
     tesseract screen.ppm stdout 2>/dev/null | head -c 800 | sed -E 's/[[:alnum:]]{32,}/[redacted]/g' || true
 fi

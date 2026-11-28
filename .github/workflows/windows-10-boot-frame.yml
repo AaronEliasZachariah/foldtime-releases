@@ -1,0 +1,33 @@
+name: Windows Setup boot frame
+on:
+  push:
+    branches: [qa/published-windows-platforms]
+    paths: ['.github/workflows/windows-10-boot-frame.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  frame:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          ref: 128416eba98531650b3af60f4a0a1d8d57483292
+          persist-credentials: false
+      - name: Boot the official unmodified evaluation installer
+        run: bash .github/windows10/host.sh
+      - name: Record only the synthetic pre-installation screen
+        run: |
+          cd "$GUEST_WORK"
+          sleep 65
+          if [[ ! -s serial.log ]] && (( $(du -k disk.qcow2 | cut -f1) < 2048 )); then
+              echo "screendump $RUNNER_TEMP/windows-setup.ppm" | socat - UNIX-CONNECT:monitor.sock >/dev/null
+              tesseract "$RUNNER_TEMP/windows-setup.ppm" stdout 2>/dev/null | head -c 1200 || true
+          fi
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-setup-frame
+          path: ${{ runner.temp }}/windows-setup.ppm
+          retention-days: 1
+          if-no-files-found: ignore
