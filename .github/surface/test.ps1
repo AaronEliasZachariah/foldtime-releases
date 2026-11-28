@@ -1,4 +1,4 @@
-param([ValidateSet('capture','hotkey')][string]$Feature)
+param([ValidateSet('capture','hotkey','second-profile','custom-root')][string]$Feature)
 $ErrorActionPreference='Stop'
 $ProgressPreference='SilentlyContinue'
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_ENVIRONMENT -ne 'github-hosted'){throw 'Requires a disposable GitHub-hosted guest.'}
@@ -68,6 +68,13 @@ try {
             [void](Wait-For {try{(Invoke-WebRequest -UseBasicParsing -TimeoutSec 1 $urls[0]).StatusCode -eq 200}catch{$false}} 'local sample pages')
             if(Get-Process chrome -ErrorAction SilentlyContinue){throw 'Unexpected existing Chrome on a disposable hosted runner.'}
             $arguments=@('--profile-directory=Default','--no-first-run','--no-default-browser-check','--disable-sync','--disable-background-mode','--force-renderer-accessibility','--new-window')+$urls
+            $expectedProfile='Default'
+            if($Feature -eq 'second-profile'){
+                $expectedProfile='Profile 1'
+                $arguments[0]='--profile-directory="Profile 1"'
+            } elseif($Feature -eq 'custom-root'){
+                $arguments[0]='--user-data-dir="'+(Join-Path $env:RUNNER_TEMP 'custom-chrome-data')+'"'
+            }
             $browser=Start-Process $chromeExe -ArgumentList $arguments -PassThru
             $h=Wait-For {MainHandle $browser} 'isolated Chrome profile window'
             $chrome=[Windows.Automation.AutomationElement]::FromHandle($h)
@@ -81,6 +88,18 @@ try {
             if((Get-FileHash $env:MODUS_CONFIG).Hash -ne $before){throw 'Capture changed saved settings before Save.'}
             Invoke-Control $root 'UndoButton'
             Invoke-Control $root 'RedoButton'
+            if($Feature -eq 'custom-root'){
+                Invoke-Control $root 'ChromeRow'
+                $inspector=Wait-For {FindControl $root 'InspectorScroll'} 'Chrome inspector'
+                $edits=[Windows.Automation.PropertyCondition]::new([Windows.Automation.AutomationElement]::ControlTypeProperty,[Windows.Automation.ControlType]::Edit)
+                $profileField=Wait-For {
+                    foreach($field in $inspector.FindAll([Windows.Automation.TreeScope]::Descendants,$edits)){
+                        $pattern=$field.GetCurrentPattern([Windows.Automation.ValuePattern]::Pattern)
+                        if($pattern.Current.Value -eq ''){return $pattern}
+                    }
+                } 'unresolved custom profile directory'
+                $profileField.SetValue('Default')
+            }
             Invoke-Control $root 'SaveButton'
             try { [void](Wait-For {(Get-FileHash $env:MODUS_CONFIG).Hash -ne $before} 'Save changes') }
             catch {
@@ -93,6 +112,8 @@ try {
                 throw
             }
             $saved=(Get-Content $env:MODUS_CONFIG -Raw|ConvertFrom-Json).workflows[0]
+            if(@($saved.chrome).Count -ne 1 -or @($saved.chrome)[0].profileDirectory -ne $expectedProfile){throw "Captured wrong Chrome profile; expected $expectedProfile."}
+            Write-Host "PASS saved Chrome profile $expectedProfile ($Feature)"
             $captured=@($saved.chrome|ForEach-Object {$_.urls})
             $count=@($captured|Where-Object {$_ -in $urls}).Count
             $ordered=($captured -join '|') -eq ($urls -join '|')

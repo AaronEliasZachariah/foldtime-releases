@@ -14,6 +14,11 @@ jobs:
       matrix:
         os: [windows-2022, windows-2025]
         feature: [capture, hotkey]
+        include:
+          - os: windows-2025
+            feature: second-profile
+          - os: windows-2025
+            feature: custom-root
     runs-on: ${{ matrix.os }}
     timeout-minutes: 8
     steps:
