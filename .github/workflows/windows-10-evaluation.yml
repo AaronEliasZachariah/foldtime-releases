@@ -22,10 +22,19 @@ jobs:
       - name: Verify media and start isolated KVM guest
         run: bash .github/windows10/host.sh
       - name: Windows Setup reads the answer file
-        run: bash .github/windows10/wait.sh QA_SETUP_STARTED 7
+        id: setup
+        run: bash .github/windows10/wait.sh QA_SETUP_STARTED 4
       - name: Windows boots from its installed disk
         run: bash .github/windows10/wait.sh QA_WINDOWS_SPECIALIZE 24
       - name: Windows opens the synthetic desktop session
         run: bash .github/windows10/wait.sh QA_DESKTOP 15
       - name: Install, exercise and uninstall both products inside Windows 10
         run: bash .github/windows10/wait.sh 'QA_RESULT PASS' 12
+      - name: Save the disposable pre-installation frame on a Setup failure
+        if: failure() && steps.setup.outcome == 'failure'
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: windows-setup-frame
+          path: ${{ runner.temp }}/windows-setup.png
+          retention-days: 1
+          if-no-files-found: ignore
