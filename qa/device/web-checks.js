@@ -53,9 +53,11 @@
       click('input[name=scene][value='+scene+']');
       check(element('#frame').dataset.scene === scene, 'Select '+scene);
     }
-    const old = element('#major').textContent;
+    const reading = () => Number(element('#major').textContent) * 60 + Number(element('#minor').textContent);
+    const before = reading();
     click('#major');
-    check(element('#major').textContent !== old, 'Flip the minutes panel');
+    const difference = reading() - before;
+    check(difference >= 59 && difference <= 60, 'Flip the minutes panel');
     check(element('a[href*="/download/windows-arm64"]').href.startsWith('https://clock.aeliasz.com/'), 'Branded Arm64 download link');
   }
   async function modus() {

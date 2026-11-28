@@ -2,6 +2,7 @@
 from collections import Counter
 import json
 import os
+import time
 from pathlib import Path
 
 from PIL import Image, ImageChops
@@ -47,9 +48,13 @@ def shop(page):
         radio.press("Space")
         expect(page.locator("#frame")).to_have_attribute("data-scene", scene)
     minutes = page.locator("#major")
-    before = minutes.inner_text()
+    reading = "() => +document.querySelector('#major').textContent * 60 + +document.querySelector('#minor').textContent"
+    before = page.evaluate(reading)
+    started = time.monotonic()
     minutes.click()
-    expect(minutes).not_to_have_text(before)
+    difference = page.evaluate(reading) - before
+    duration = time.monotonic() - started
+    assert 59 - duration <= difference <= 60, (before, difference, duration)
     frame(page, "foldtime-shop")
 
 

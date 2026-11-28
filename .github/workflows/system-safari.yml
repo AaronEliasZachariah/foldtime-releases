@@ -2,7 +2,7 @@ name: System Safari on Intel and Apple silicon
 on:
   push:
     branches: [qa/web-device-acceptance]
-    paths: ['qa/safari/**', '.github/workflows/system-safari.yml']
+    paths: ['qa/device/web-checks.js', 'qa/safari/**', '.github/workflows/system-safari.yml']
 permissions:
   contents: read
 jobs:
