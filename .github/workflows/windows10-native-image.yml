@@ -1,0 +1,22 @@
+name: Windows 10 from native DISM image
+on:
+  push:
+    branches: [qa/windows10-native-image]
+    paths: ['.github/windows10-native/**', '.github/workflows/windows10-native-image.yml']
+permissions:
+  contents: read
+jobs:
+  desktop:
+    runs-on: windows-2025
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Microsoft's evaluation and prepare private firmware disk
+        run: ./.github/windows10-native/Prepare.ps1
+      - name: Boot offline evaluation and exercise the published applications
+        run: ./.github/windows10-native/Boot.ps1
+      - name: Read the independent guest acceptance results
+        if: always()
+        run: ./.github/windows10-native/Results.ps1
