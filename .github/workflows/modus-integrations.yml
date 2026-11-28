@@ -1,0 +1,26 @@
+name: Modus desktop integrations
+on:
+  push:
+    branches: [qa/published-windows-platforms]
+    paths:
+      - '.github/integrations/**'
+      - '.github/workflows/modus-integrations.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  minimize:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify CLI and MCP minimise and restore the original native window
+        shell: powershell
+        run: ./.github/integrations/minimize.ps1
+
