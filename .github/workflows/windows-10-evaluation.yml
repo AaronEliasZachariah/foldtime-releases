@@ -9,7 +9,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: staged-desktop-10-${{ github.ref }}
+  group: deployed-desktop-10-${{ github.ref }}
   cancel-in-progress: false
 jobs:
   desktop:
@@ -21,9 +21,11 @@ jobs:
           persist-credentials: false
       - name: Verify media and start isolated KVM guest
         run: bash .github/windows10/host.sh
-      - name: Windows Setup reads the answer file
+      - name: Microsoft WinPE starts the image deployment
         id: setup
-        run: bash .github/windows10/wait.sh QA_SETUP_STARTED 4
+        run: bash .github/windows10/wait.sh QA_SETUP_STARTED 5
+      - name: DISM applies the verified evaluation image and configures boot
+        run: bash .github/windows10/wait.sh QA_BOOT_CONFIGURED 20
       - name: Windows boots from its installed disk
         run: bash .github/windows10/wait.sh QA_WINDOWS_SPECIALIZE 24
       - name: Windows opens the synthetic desktop session

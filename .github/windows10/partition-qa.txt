@@ -1,0 +1,8 @@
+select disk 0
+clean
+convert mbr
+create partition primary
+format quick fs=ntfs label=Windows
+active
+assign letter=W
+exit
