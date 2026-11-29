@@ -20,20 +20,15 @@ jobs:
           - { product: Foldtime, runner: windows-11-arm, architecture: x64 }
           - { product: Modus, runner: windows-2022, architecture: x64 }
           - { product: Modus, runner: windows-2025, architecture: x64 }
-          - { product: Modus, runner: windows-11-arm, architecture: arm64, knownIssue: true }
-          - { product: Modus, runner: windows-11-arm, architecture: x64, knownIssue: true }
+          - { product: Modus, runner: windows-11-arm, architecture: arm64 }
+          - { product: Modus, runner: windows-11-arm, architecture: x64 }
     runs-on: ${{ matrix.runner }}
-    continue-on-error: ${{ matrix.knownIssue == true }}
     timeout-minutes: 12
     name: ${{ matrix.product }} / ${{ matrix.runner }} / ${{ matrix.architecture }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Note known Modus 0.25.0 Windows 11 Arm issue
-        if: matrix.knownIssue == true
-        shell: powershell
-        run: Write-Output "::warning::Published Modus 0.25.0 is known to fail at startup on Windows 11 Arm (tray notification icon registration); fixed in 0.25.1 (see arm-candidate.yml)."
       - name: Install and exercise the published binary
         shell: powershell
         run: ./.github/tests/release.ps1 -Product '${{ matrix.product }}' -Architecture '${{ matrix.architecture }}'

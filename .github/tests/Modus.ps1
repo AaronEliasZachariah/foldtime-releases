@@ -25,7 +25,7 @@ function Test-Release([string]$app) {
     $sampleWindow = Start-Process -FilePath $sampleExe -PassThru
     try {
         $version = & $cli --version
-        if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '0\.25\.0') { throw "Unexpected installed CLI version: $version" }
+        if ($LASTEXITCODE -ne 0 -or "$version" -notmatch '0\.25\.1') { throw "Unexpected installed CLI version: $version" }
         $rows = & $cli list --json | ConvertFrom-Json
         if ($rows.status -eq 'unreachable') {
             Write-Host 'Cold-start CLI did not establish a connection. Checking the explicit desktop launch.'

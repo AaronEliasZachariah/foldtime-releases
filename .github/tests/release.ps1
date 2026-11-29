@@ -16,7 +16,7 @@ if ($InstallerDirectory) {
 }
 $release = @{
     Foldtime = @{ version='1.3.0'; x64='8e2dd9962d94c73b2fa2a8b283c9026a5985a3364f41c8d520adf2d398665807'; arm64='13375185023a2601f23e10001ec252de9dbc4c557de7b18eebe88765a0230c0a' }
-    Modus = @{ version='0.25.0'; x64='a4ac1ce78c846eb2fbbd4795189bd54203481e7702a75bdab8d0c83bfe9523e0'; arm64='2d90caa298379d8ac2a4bcfb4fd03f6a8c74e3d97e62442615ded4700187dfa5' }
+    Modus = @{ version='0.25.1'; x64='8764d01fd358c2eb839ce403cf17c3bb4e39a416fbaa27a5f499bbdfca6f4b55'; arm64='30c143e97f86d9d6e6a8ec1b14f460408f28028d499bb5d5cef62f6b5be5a684' }
 }[$Product]
 if ($Candidate) {
     if ($Product -ne 'Modus' -or $InstallerDirectory) { throw 'Invalid candidate selection' }
