@@ -1,10 +1,10 @@
+# Experimental: deploying a Windows 10 evaluation guest via stock WinPE under
+# KVM on GitHub-hosted Ubuntu runners is not reliable (typically times out
+# before QA_BOOT_CONFIGURED). Kept manual-only via workflow_dispatch; for
+# reliable Windows 10 QA coverage, use the local VirtualBox guest
+# 'Foldtime-Windows10-QA'.
 name: Windows 10 desktop release tests
 on:
-  push:
-    branches: [qa/published-windows-platforms]
-    paths:
-      - '.github/windows10/**'
-      - '.github/workflows/windows-10-evaluation.yml'
   workflow_dispatch:
 permissions:
   contents: read

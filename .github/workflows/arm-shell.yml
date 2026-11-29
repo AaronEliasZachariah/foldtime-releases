@@ -1,10 +1,8 @@
+# Diagnostic workflow: fails by design on GitHub-hosted Windows 11 Arm runners
+# because the headless shell has no notification area (system tray). Kept
+# manual-only via workflow_dispatch so pushes do not trigger expected failures.
 name: Windows Arm notification area
 on:
-  push:
-    branches: [qa/published-windows-platforms]
-    paths:
-      - '.github/arm/**'
-      - '.github/workflows/arm-shell.yml'
   workflow_dispatch:
 permissions:
   contents: read
