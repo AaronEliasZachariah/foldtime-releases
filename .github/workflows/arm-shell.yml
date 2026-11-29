@@ -1,10 +1,7 @@
+# Experimental hosted-runner workflow (manual dispatch only).
+# Kept off push triggers to avoid hosted-runner limitations and spurious failure alerts.
 name: Windows Arm notification area
 on:
-  push:
-    branches: [qa/published-windows-platforms]
-    paths:
-      - '.github/arm/**'
-      - '.github/workflows/arm-shell.yml'
   workflow_dispatch:
 permissions:
   contents: read
