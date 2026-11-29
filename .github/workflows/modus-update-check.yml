@@ -1,0 +1,26 @@
+name: Modus 0.25.0 to 0.25.1 update detection
+on:
+  push:
+    branches: [qa/modus-update-check]
+    paths:
+      - '.github/workflows/modus-update-check.yml'
+      - '.github/update/**'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  update-check:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [windows-2022, windows-2025]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    name: Modus 0.25.0 to 0.25.1 / ${{ matrix.os }} / x64
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Verify Modus 0.25.0 detects 0.25.1 update
+        shell: powershell
+        run: ./.github/update/check-update.ps1
